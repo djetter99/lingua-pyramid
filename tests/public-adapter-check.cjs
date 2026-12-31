@@ -28,7 +28,8 @@ vm.runInContext(`
 function check(ok,msg){if(!ok)throw Error(msg)}
 check($("appReady").textContent==="Ready"&&$("sentence").children.length>0,"App failed startup");
 check(memory.size===0,"Fresh browser unexpectedly contains knowledge");
-check(lessonCatalog.map(l=>l.id).join(",")==="venezuela-news,venezuela-news-advanced","Public catalog must contain only the approved sample news texts");
+check(lessonCatalog.slice(0,2).map(l=>l.id).join(",")==="venezuela-news,venezuela-news-advanced","Original public sample IDs/order must remain stable");
+check(new Set(lessonCatalog.map(l=>l.id)).size===lessonCatalog.length,"Duplicate lesson ID");
 let checked=0;
 for(const lesson of lessonCatalog){
  $("lessonPicker").value=lesson.id;$("lessonPicker").onchange();

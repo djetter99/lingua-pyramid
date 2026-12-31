@@ -21,6 +21,10 @@ Different browser origins have separate learning memory. Transfer compatible
 backups using the backup feature. This standalone public build uses its own
 backup namespace and rejects backups from other schema identifiers.
 
+## Contributing lessons
+
+Agents converting news into lessons should use the [news-to-lesson skill](skills/news-to-lesson/SKILL.md), which includes a pack format, example-quality rubric, and executable validator. Start with `node tools/lesson-authoring.cjs inspect`.
+
 ## Personal learning backups
 
 1. In the tutor select **Backup / restore → Save / Share JSON** on supported phones (choose Save to Files), or **Download JSON**. If downloading is ignored, use **Copy JSON** or **Show JSON**.
@@ -49,6 +53,8 @@ so Git diffs show meaningful learning changes.
 
 ```sh
 node tests/build.cjs --check
+node tools/lesson-authoring.cjs check-corpus
+node tests/lesson-authoring-check.cjs
 npm ci --prefix formal
 node tests/formal-check.cjs
 node tests/persistence-check.cjs

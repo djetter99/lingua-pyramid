@@ -25,6 +25,8 @@ jobs:
       - name: Verify actual implementation
         run: |
           node tests/build.cjs --check
+          node tools/lesson-authoring.cjs check-corpus
+          node tests/lesson-authoring-check.cjs
           node tests/persistence-check.cjs
           node tests/backup-export-check.cjs
           node tests/startup-check.cjs
