@@ -23,7 +23,7 @@ backup namespace and rejects backups from other schema identifiers.
 
 ## Personal learning backups
 
-1. In the tutor select **Backup / restore → Download JSON**.
+1. In the tutor select **Backup / restore → Save / Share JSON** on supported phones (choose Save to Files), or **Download JSON**. If downloading is ignored, use **Copy JSON** or **Show JSON**.
 2. Store `learning-memory.json` locally or in a **separate private** repository.
    Do not commit personal learning memory to this public source repository.
    The local `backups/` directory and learning-memory JSON files are ignored.
@@ -49,6 +49,10 @@ so Git diffs show meaningful learning changes.
 
 ```sh
 node tests/build.cjs --check
+npm ci --prefix formal
+node tests/formal-check.cjs
+node tests/persistence-check.cjs
+node tests/backup-export-check.cjs
 node tests/model-check.cjs
 node tests/library-check.cjs
 node tests/startup-check.cjs
@@ -89,3 +93,5 @@ The public integration harness starts from empty simulated browser storage and
 generates its test progress during execution. The hosted project's older
 adapter harness is not included because the public repository excludes
 embedded learner-progress fixtures.
+
+Formal specification and migration scope: [formal/README.md](formal/README.md).

@@ -45,7 +45,21 @@ for(const l of lessonCatalog)$("lessonPicker").append(new Option(l.pickerLabel||
 renderLessonHeader();
 const statusName={assumed:"Assumed known",known:"Marked known",taught:"Taught",new:"New / review"};
 const statusOf=w=>memory.get(w)||(targets.has(w)?"new":"assumed");
-function save(){updateResetButtons();try{localStorage.setItem(STORE,JSON.stringify({...captureProgress(),rate,voices:voiceChoices,highlightEnabled,cardSpeed,progressHistory}));$("saveStatus").textContent="Progress saved on this browser."}catch{$("saveStatus").textContent="Browser storage unavailable; progress may not persist."}}
+function save(){
+ updateResetButtons();
+ // Serialize the full snapshot once and use one synchronous storage write.
+ // Never claim confirmation on a failed write or mismatched readback.
+ try{
+  const payload=JSON.stringify({...captureProgress(),rate,voices:voiceChoices,highlightEnabled,cardSpeed,progressHistory});
+  localStorage.setItem(STORE,payload);
+  if(localStorage.getItem(STORE)!==payload)throw Error("Storage readback did not match");
+  $("saveStatus").textContent="Progress saved on this browser.";
+  return true;
+ }catch{
+  $("saveStatus").textContent="Progress not confirmed saved. Your current memory is still available — use Backup / restore to keep a copy.";
+  return false;
+ }
+}
 function getChapter(){return chapters.filter(c=>position>=c.start).at(-1)}
 
 $("mode").value=mode;$("speed").value=String(rate);$("speedValue").textContent=rate.toFixed(2)+"×";
@@ -341,11 +355,12 @@ function planQueue(keys){return planFor(keys).queue}
 function machineState(){return {position,phase,queue,plan,training,trainingExamples,exampleIndex,deferred,running,completed,manualReview,mode,heardMask,awaitingAdvance,reflecting,covered}}
 function commitState(s){({position,phase,queue,plan,training,trainingExamples,exampleIndex,deferred,running,completed,manualReview,mode,heardMask,awaitingAdvance,reflecting,covered}=s)}
 const machineContext={total:story.length,status:statusOf,examples:makeExamples,reviewExamples,planSentence:i=>planFor(unitKeys(story[i]))};
-function activateLibrary(next){
+function activateLibrary(next,{deferCommit=false}={}){
  cancelWarmAudio();cancelAudio();
  library=next;activeLesson=LessonLibrary.select(lessonCatalog,next.lessonId);story=activeLesson.lines;chapters=activeLesson.chapters;machineContext.total=story.length;
  commitState(TutorMachine.hydrate(next.cursors[next.lessonId],story.length,k=>dictionary.has(k)).state);
- renderLessonHeader();render();$("mode").value=mode;save();$("status").textContent="Text ready. Press play to continue.";
+ renderLessonHeader();$("mode").value=mode;
+ if(!deferCommit){render();save();$("status").textContent="Text ready. Press play to continue.";}
 }
 function switchLesson(id){if(id===library.lessonId||!lessonCatalog.some(l=>l.id===id))return;closeConfirm();closeBackup();activateLibrary(LessonLibrary.switchTo(lessonCatalog,library,id,captureProgress()));}
 $("lessonPicker").onchange=()=>switchLesson($("lessonPicker").value);
@@ -368,11 +383,11 @@ function dispatch(event){
  if(result.audio==="play"){cancelWarmAudio();if(event.type!=="AUTO_ADVANCE")prepareAudioSession();playCurrent();}
  else if(result.audio==="stop"){cancelWarmAudio();cancelAudio(event.speechFailure===true);render();$("status").textContent=phase==="example"?"Example ready. Press play to listen.":"Ready. Press play to continue."}
  else if(result.render)render();
- save();$("mode").value=mode;
+ const saveConfirmed=save();$("mode").value=mode;
  if(result.notice==="review-complete")$("status").textContent="Review complete · "+skillLabel(reviewKey)+(completed?". The story remains complete.":". Resume the conversation when ready.");
  if(result.notice==="review-incomplete")$("status").textContent="Review incomplete. Unheard examples remain; the unit stays new.";
  if(result.notice==="return-story")$("status").textContent="Returned to the conversation. Press play when ready.";
- if(result.notice==="story-complete")$("status").textContent="Lesson complete. Your learning memory has been saved.";
+ if(result.notice==="story-complete")$("status").textContent=saveConfirmed?"Lesson complete. Your learning memory has been saved.":"Lesson complete. Progress is in memory but saving could not be confirmed; export a backup.";
  if(result.notice==="reset-all")$("status").textContent="Entire course reset. All units have their initial learning status.";
  if(result.notice==="reset-text")$("status").textContent="Current text reset. Other text positions are unchanged.";
  if(result.notice==="restored-progress")$("status").textContent="Learning progress restored. Press play when ready.";
@@ -433,19 +448,20 @@ function moveResetHistory(direction){
  if(!result)return;
  progressHistory=result.history;
  closeConfirm();closeBackup();closeDialog($("vocabDialog"));
- activateLibrary(LessonLibrary.normalize(lessonCatalog,result.snapshot));dispatch({type:"RESTORE_PROGRESS",snapshot:result.snapshot});
+ activateLibrary(LessonLibrary.normalize(lessonCatalog,result.snapshot),{deferCommit:true});dispatch({type:"RESTORE_PROGRESS",snapshot:result.snapshot});
  progressNotice(direction==="undo"?"Reset undone. Previous learning progress restored.":"Reset reapplied. Progress from the other state restored.");
 }
 // Backup is a learning snapshot, not a second source of live state.
-let pendingBackup=null,backupReadGeneration=0;
+let pendingBackup=null,backupReadGeneration=0,backupExportGeneration=0;
 const encodeMemory=()=>LessonLibrary.encodeBackup(lessonCatalog,captureProgress(),k=>dictionary.has(k));
-function closeBackup(){backupReadGeneration++;pendingBackup=null;closeDialog($("backupDialog"))}
+function closeBackup(){backupReadGeneration++;backupExportGeneration++;pendingBackup=null;closeDialog($("backupDialog"))}
 function openBackup(){
  if(running)pause();
  closeConfirm();closeDialog($("vocabDialog"));
- backupReadGeneration++;pendingBackup=null;
+ backupReadGeneration++;backupExportGeneration++;pendingBackup=null;
  $("memoryFile").value="";$("importMemoryJSON").value="";$("exportMemoryJSON").value="";$("exportMemoryJSON").hidden=true;
- $("backupStatus").textContent="";$("restoreMemory").disabled=true;
+ $("backupStatus").textContent="";$("exportStatus").textContent="";$("restoreMemory").disabled=true;
+ $("shareMemory").hidden=typeof window.navigator?.share!=="function"||typeof File!=="function";
  openDialog($("backupDialog"));
 }
 function prepareBackup(raw){
@@ -463,14 +479,60 @@ function restoreBackup(){
  const changed=encodeMemory()!==LessonLibrary.encodeBackup(lessonCatalog,snapshot,k=>dictionary.has(k));
  if(changed)progressHistory=TutorMachine.checkpoint(progressHistory,current);
  closeBackup();
- if(changed){activateLibrary(LessonLibrary.normalize(lessonCatalog,snapshot));dispatch({type:"RESTORE_PROGRESS",snapshot});}
+ if(changed){activateLibrary(LessonLibrary.normalize(lessonCatalog,snapshot),{deferCommit:true});dispatch({type:"RESTORE_PROGRESS",snapshot});}
  progressNotice(changed?"Learning memory restored. Undo reset restores your previous progress.":"This backup already matches your current progress.");
 }
 $("openBackup").onclick=openBackup;$("backupFromMemory").onclick=openBackup;$("closeBackup").onclick=closeBackup;
-$("showMemoryJSON").onclick=()=>{try{const box=$("exportMemoryJSON");box.value=encodeMemory();box.hidden=false;box.focus?.();box.select?.()}catch(e){$("backupStatus").textContent=e.message}};
+// Export is read-only. Browser download requests can be silently ignored;
+// always expose the same snapshot and never claim the browser saved a file.
+function exposeMemoryJSON(select=false){
+ const box=$("exportMemoryJSON");box.value=encodeMemory();box.hidden=false;
+ if(select){box.focus?.();box.select?.();box.setSelectionRange?.(0,box.value.length)}
+ return box.value;
+}
+function exportNotice(token,message){
+ if(token===backupExportGeneration&&$("backupDialog").open)$("exportStatus").textContent=message;
+}
+const backupFileName="learning-memory.json",backupMime="application/json";
+$("showMemoryJSON").onclick=()=>{
+ const token=++backupExportGeneration;
+ try{exposeMemoryJSON(true);exportNotice(token,"JSON ready. Copy it or save it as learning-memory.json.")}
+ catch(e){exportNotice(token,"Could not prepare the backup: "+e.message)}
+};
 $("downloadMemory").onclick=()=>{
- try{const text=encodeMemory(),url=URL.createObjectURL(new Blob([text],{type:"application/json;charset=utf-8"})),link=document.createElement("a");link.href=url;link.download="learning-memory.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$("backupStatus").textContent="Backup file prepared for download."}
- catch{$("showMemoryJSON").onclick();$("backupStatus").textContent="Download unavailable. Copy the displayed JSON instead."}
+ const token=++backupExportGeneration;
+ let url=null,link=null;
+ try{
+  const text=exposeMemoryJSON();
+  url=URL.createObjectURL(new Blob([text],{type:backupMime}));link=document.createElement("a");
+  link.href=url;link.download=backupFileName;document.body.append(link);link.click();
+  exportNotice(token,"Download requested. If no file appears, use Save / Share JSON (if available) or Copy JSON.");
+ }catch(e){exportNotice(token,"Download unavailable here. Use Save / Share JSON (if available) or Copy JSON instead.")}
+ finally{if(link)link.remove?.();if(url){const clean=url;setTimeout(()=>URL.revokeObjectURL(clean),60000)}}
+};
+$("shareMemory").onclick=async()=>{
+ const token=++backupExportGeneration;
+ try{
+  const text=exposeMemoryJSON(),file=new File([text],backupFileName,{type:backupMime}),nav=window.navigator;
+  const data={files:[file]};
+  if(typeof nav?.share!=="function"||(typeof nav.canShare==="function"&&!nav.canShare(data)))throw Error("File sharing unavailable");
+  exportNotice(token,"Opening share options. Choose Save to Files to keep the JSON.");
+  await nav.share(data);
+  exportNotice(token,"Share options completed. Check the destination you selected.");
+ }catch(e){exportNotice(token,e?.name==="AbortError"?"Sharing canceled. Your backup JSON is still available below.":"File sharing unavailable here. Try Download JSON or Copy JSON.")}
+};
+$("copyMemoryJSON").onclick=async()=>{
+ const token=++backupExportGeneration;
+ try{
+  const text=exposeMemoryJSON(),clipboard=window.navigator?.clipboard;
+  if(typeof clipboard?.writeText!=="function")throw Error("Clipboard unavailable");
+  await clipboard.writeText(text);exportNotice(token,"Backup JSON copied. Paste it into a private file.");
+ }catch(e){
+  if(token===backupExportGeneration&&$("backupDialog").open){
+   try{exposeMemoryJSON(true)}catch{}
+   exportNotice(token,"Automatic copying unavailable. Touch and hold the JSON, choose Select All, then Copy.");
+  }
+ }
 };
 $("importMemoryJSON").oninput=()=>{backupReadGeneration++;prepareBackup($("importMemoryJSON").value)};
 $("memoryFile").onchange=async()=>{

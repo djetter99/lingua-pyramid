@@ -144,3 +144,5 @@ button:disabled,select:disabled,input:disabled{cursor:default}
 }
 
 .backup-dialog{max-width:520px}.backup-dialog .modal-head h2{font-size:22px}.backup-section{margin-top:18px;border-top:1px solid var(--border);padding-top:12px}.backup-section h3{font-size:17px;margin:0 0 6px}.backup-section p{font-size:14px;line-height:1.5;margin:6px 0 12px}.backup-actions{display:flex;gap:8px;flex-wrap:wrap}.backup-actions button,.backup-section>button{min-height:44px}.backup-section label{display:block;font-size:14px;margin:10px 0 5px}.backup-section input[type=file]{display:block;width:100%;font-size:14px}.backup-json{display:block;box-sizing:border-box;width:100%;min-height:96px;max-height:180px;border:1px solid var(--border);border-radius:7px;padding:8px;font:13px monospace;resize:vertical}.backup-json[hidden]{display:none}#backupStatus{color:var(--accent)}#restoreMemory:disabled{opacity:.45;cursor:default}.progress-tools #openBackup{flex:1 0 100%;margin:0}
+
+#shareMemory[hidden]{display:none}#exportStatus:not(:empty){color:var(--accent);font-weight:600;margin:10px 0}#exportStatus:empty{display:none}

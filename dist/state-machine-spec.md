@@ -641,3 +641,21 @@ with explicit status and introduction membership (8,640 cases), and
 the actual adapter checks valid/invalid/canceled imports, late file
 reads, undo/redo and preference preservation. These checks do not
 establish physical file-download behavior in every iOS webview.
+
+### Read-only export and mobile fallback
+
+Export actions (show, download, share, copy) project the current canonical
+learning snapshot into an onscreen JSON value. They do not dispatch learning
+events or write durable storage. Download requests cannot establish that the
+browser persisted a file; the status reports the request, not a successful
+save. Share and copy use browser capabilities only in response to a user
+gesture. An export-operation generation increments on each action, close,
+and reopen. Async completion has a visible effect only if the generation
+matches and the backup dialog is still open. The exact same serialized
+snapshot remains available after successful, failed, silently ignored, or
+canceled requests. The actual-handler export harness verifies these cases,
+exact payloads, stale-completion isolation, URL disposal, and storage
+noninterference. Native OS file saving remains an environmental assumption.
+
+### Independent formal verification
+The authoritative independent Quint specifications live in the source repository under formal/. TLC checks the finite state models and conditional autoplay liveness; model-generated navigation traces replay against the real engine. The JavaScript checker remains a complementary regression suite pending obligation-by-obligation retirement. Persistence writes one complete snapshot per committed action, confirms by exact readback and leaves in-memory data exportable if storage cannot be confirmed. Restore and undo/redo defer saving until cursor and knowledge effects have both applied.
