@@ -9,3 +9,5 @@ learning-memory*.json
 .openai/
 node_modules/
 .DS_Store
+# Generated third-party browser bundle (see experiments/local-audio README).
+/dist/local-speech/vendor/kokoro.web.js
