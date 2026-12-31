@@ -1,0 +1,11 @@
+# Personal learning snapshots belong in a private repository or local backup.
+/backups/
+learning-memory*.json
+*.learning-memory.json
+# Local credentials / deployment identifiers are not source.
+.env
+.env.*
+!.env.example
+.openai/
+node_modules/
+.DS_Store
